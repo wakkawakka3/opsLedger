@@ -13,7 +13,7 @@ class Settings(BaseSettings):
     )
 
     gemini_api_key: str = ""
-    gemini_model: str = "gemini-2.5-flash"
+    gemini_model: str = "gemini-3.5-flash-lite"
     gemini_use_vertexai: bool = False
     gemini_input_cost_per_1m: float = 0.30
     gemini_output_cost_per_1m: float = 2.50

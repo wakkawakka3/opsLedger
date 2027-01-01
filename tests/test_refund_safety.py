@@ -8,7 +8,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import sessionmaker
 
 from app.database.connection import build_engine
-from app.database.models import Refund
+from app.database.models import Order, Refund
 from app.services.refund_service import issue_approval_token
 from app.tools.refund_eligibility import RefundEligibilityInput, evaluate_refund_eligibility
 from app.tools.refund_executor import RefundExecutorInput, execute_refund_tool
@@ -26,6 +26,31 @@ def test_rejects_missing_or_invalid_approval_token(db_session):
     assert res.ok is False
     assert res.outcome == "invalid_approval"
     assert db_session.query(Refund).filter(Refund.order_id == "ORD-1001").count() == 0
+
+
+def test_stale_approval_cannot_execute_changed_refund_calculation(db_session):
+    eligibility = evaluate_refund_eligibility(
+        db_session, RefundEligibilityInput(order_id="ORD-1002")
+    )
+    token = issue_approval_token(db_session, eligibility)
+
+    order = db_session.get(Order, "ORD-1002")
+    order.item_subtotal += Decimal("1.00")
+    db_session.commit()
+
+    result = execute_refund_tool(
+        db_session,
+        RefundExecutorInput(
+            order_id="ORD-1002",
+            idempotency_key="stale-approval-1002",
+            approval_token=token.token,
+        ),
+    )
+
+    assert result.ok is False
+    assert result.outcome == "stale_approval"
+    assert db_session.query(Refund).filter(Refund.order_id == "ORD-1002").count() == 0
+    assert token.used_at is not None
 
 
 def test_idempotent_replay_and_different_key_duplicate_block(db_session):

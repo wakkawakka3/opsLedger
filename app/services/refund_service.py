@@ -306,6 +306,43 @@ def execute_refund_transaction(
                     "message": f"Blocked by backend policy re-check: {eligibility.reason}",
                 }
 
+            approved_policies = json.loads(token_row.applied_policies_json or "[]")
+            approval_matches = (
+                token_row.action_type == eligibility.action_type
+                and money(Decimal(str(token_row.calculated_amount)))
+                == money(eligibility.calculated_refund)
+                and money(Decimal(str(token_row.restocking_fee)))
+                == money(eligibility.restocking_fee)
+                and money(Decimal(str(token_row.shipping_refunded)))
+                == money(eligibility.shipping_refunded)
+                and token_row.reason == eligibility.reason
+                and approved_policies == eligibility.applied_policies
+            )
+            if not approval_matches:
+                token_row.used_at = utcnow()
+                _log_audit(
+                    db,
+                    event_type="refund_blocked_stale_approval",
+                    order_id=clean_order_id,
+                    idempotency_key=clean_key,
+                    details={
+                        "approved_amount": str(token_row.calculated_amount),
+                        "current_amount": str(eligibility.calculated_refund),
+                        "approved_action": token_row.action_type,
+                        "current_action": eligibility.action_type,
+                    },
+                )
+                db.commit()
+                return {
+                    "ok": False,
+                    "outcome": "stale_approval",
+                    "order_id": clean_order_id,
+                    "message": (
+                        "The order or governing calculation changed after approval. "
+                        "No refund was issued; re-evaluate eligibility and approve the updated amount."
+                    ),
+                }
+
             order = db.get(Order, clean_order_id)
             shipment = db.query(Shipment).filter(Shipment.order_id == clean_order_id).first()
             if order is None:
