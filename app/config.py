@@ -1,8 +1,20 @@
+import os
+import tempfile
 from pathlib import Path
+
+from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
 BASE_DIR = Path(__file__).resolve().parent.parent
+
+
+def _default_database_url() -> str:
+    if os.getenv("VERCEL") == "1":
+        database_path = Path(tempfile.gettempdir()) / "opsledger.db"
+    else:
+        database_path = BASE_DIR / "data" / "opsledger.db"
+    return f"sqlite:///{database_path.as_posix()}"
 
 
 class Settings(BaseSettings):
@@ -20,7 +32,7 @@ class Settings(BaseSettings):
 
     retrieval_mode: str = "hybrid_rrf"  # keyword | hybrid_rrf
 
-    database_url: str = f"sqlite:///{(BASE_DIR / 'data' / 'opsledger.db').as_posix()}"
+    database_url: str = Field(default_factory=_default_database_url)
 
     app_env: str = "development"
     log_level: str = "INFO"

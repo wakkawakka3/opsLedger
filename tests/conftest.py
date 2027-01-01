@@ -36,6 +36,7 @@ def db_session(temp_db_engine):
 def api_client(temp_db_engine, monkeypatch):
     _engine, session_factory = temp_db_engine
     monkeypatch.setattr(settings, "chaos_base_backoff_seconds", 0.01)
+    monkeypatch.setattr(settings, "gemini_api_key", "")
 
     def _override_get_db():
         db = session_factory()

@@ -1,5 +1,9 @@
 from __future__ import annotations
 
+import tempfile
+from pathlib import Path
+
+from app.config import Settings
 from app.database.models import Escalation, Refund
 
 
@@ -17,6 +21,16 @@ def test_health_orders_refunds_and_policies_endpoints(api_client):
 
     policies = api_client.get("/api/policies").json()
     assert len(policies) == 10
+
+
+def test_vercel_defaults_sqlite_to_writable_temp_directory(monkeypatch):
+    monkeypatch.setenv("VERCEL", "1")
+    monkeypatch.delenv("DATABASE_URL", raising=False)
+
+    config = Settings(_env_file=None)
+    expected_path = Path(tempfile.gettempdir()) / "opsledger.db"
+
+    assert config.database_url == f"sqlite:///{expected_path.as_posix()}"
 
 
 def test_multiturn_memory_and_mid_conversation_switch(api_client):

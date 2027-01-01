@@ -44,7 +44,7 @@ python -m evals.runner
 python -m evals.runner --ablation
 ```
 
-Latest local test run: **32 passed**. The deterministic evaluation passed all 15 cases:
+Latest local test run: **33 passed**. The deterministic evaluation passed all 15 cases:
 
 | Group | Passed |
 |---|---:|
@@ -58,7 +58,7 @@ The retrieval ablation also passed 15/15 for both keyword and hybrid search. Loc
 
 ## Deploy
 
-`render.yaml` is configured for Render. Create a Blueprint from the repository and deploy it; the configured persistent disk requires a paid Render plan. Set a Gemini key in the service environment only if you want model-generated phrasing.
+Vercel detects the FastAPI app in `app/main.py`. Its SQLite database uses `/tmp`, which can be cleared when a function instance restarts; use the Render setup in `render.yaml` for persistent refund records. The Render persistent disk requires a paid plan. A Gemini key is optional.
 
 ## Post-mortem
 
@@ -70,4 +70,4 @@ The first run of the 15-case evaluation passed 13 cases (86.7%). After fixing th
 Separately, a later safety review found that order details could change after approval. The executor rechecked eligibility but didn't confirm the new calculation still matched what the operator had approved. I added a stale approval check that blocks execution and requires fresh approval if the action, amount, fees, reason or policies have changed.
 A regression test covers an order subtotal changing after approval.
 
-I reran the tests locally out of which 32 passed. Both keyword and hybrid deterministic evaluations passed (15/15). A run with Gemini enabled hit the API's request quota and fell back to deterministic responses, so live Gemini phrasing still needs another successful run to verify.
+I reran the tests locally: 33 passed. Both keyword and hybrid deterministic evaluations passed (15/15). A run with Gemini enabled hit the API's request quota and fell back to deterministic responses, so live Gemini phrasing still needs another successful run to verify.
